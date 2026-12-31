@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hosechnopf – Kommission, Warenwirtschaft &amp; doppelte Buchhaltung</title>
+  <meta name="description" content="Hosechnopf: Lokale Desktop-App für Kommissionswaren, Kundenguthaben, CHF-0.05-Auszahlungen und doppelte Buchhaltung. Offline mit SQLite für macOS, Windows und Linux." />
+  <style>
+    :root {
+      --blue: #1d4ed8;
+      --blue-dark: #1e40af;
+      --blue-soft: #eff6ff;
+      --ink: #0f172a;
+      --text: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --green: #059669;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --amber-text: #92400e;
+      --radius: 14px;
+      --shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.14);
+      --shadow-lg: 0 24px 60px -20px rgba(15, 23, 42, 0.28);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.6;
+      font-size: 16px;
+    }
+    h1, h2, h3 { color: var(--ink); line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.02em; }
+    h1 { font-size: clamp(36px, 5vw, 58px); font-weight: 800; }
+    h2 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 800; }
+    h3 { font-size: 19px; font-weight: 700; margin-bottom: 8px; }
+    p { margin: 0 0 16px; }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+    section { padding: 76px 0; }
+    .section-head { max-width: 760px; margin-bottom: 40px; }
+    .eyebrow {
+      display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--blue); margin-bottom: 12px;
+    }
+
+    /* Navigation */
+    header.nav {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: saturate(160%) blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 66px; gap: 16px; flex-wrap: wrap; }
+    .brand { font-weight: 800; font-size: 20px; color: var(--ink); display: flex; align-items: center; gap: 10px; }
+    .brand:hover { text-decoration: none; }
+    .brand-dot {
+      width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #1d4ed8, #60a5fa);
+      display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 15px;
+    }
+    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 15px; flex-wrap: wrap; }
+    .nav-links a { color: var(--text); font-weight: 500; }
+    .nav-links a:hover { color: var(--blue); text-decoration: none; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 12px 22px; border-radius: 10px; font-weight: 600; font-size: 15px;
+      border: 1px solid transparent; cursor: pointer; transition: transform .12s ease, background .15s ease;
+    }
+    .btn:hover { text-decoration: none; transform: translateY(-1px); }
+    .btn-primary { background: var(--blue); color: #fff; box-shadow: 0 8px 20px -8px rgba(29, 78, 216, .6); }
+    .btn-primary:hover { background: var(--blue-dark); }
+    .btn-outline { background: #fff; color: var(--ink); border-color: #cbd5e1; }
+    .btn-outline:hover { background: #f1f5f9; }
+    .btn-sm { padding: 8px 16px; font-size: 14px; }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 84px;
+      background:
+        radial-gradient(900px 480px at 85% -10%, rgba(59, 130, 246, 0.18), transparent 60%),
+        radial-gradient(700px 420px at 0% 10%, rgba(29, 78, 216, 0.10), transparent 55%),
+        linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      border-bottom: 1px solid var(--border);
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px;
+      background: var(--blue-soft); color: var(--blue-dark); border: 1px solid #bfdbfe;
+      border-radius: 999px; font-size: 13px; font-weight: 600; margin-bottom: 22px;
+    }
+    .hero-lead { font-size: clamp(18px, 2.1vw, 22px); color: var(--text); max-width: 800px; margin-bottom: 28px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+    .platforms { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 44px; }
+    .pill {
+      background: #fff; border: 1px solid var(--border); border-radius: 999px;
+      padding: 5px 13px; font-size: 13px; font-weight: 600; color: var(--text);
+    }
+
+    .window-frame {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      box-shadow: var(--shadow-lg); overflow: hidden;
+    }
+    .window-bar {
+      display: flex; align-items: center; gap: 8px; padding: 11px 16px;
+      background: #f1f5f9; border-bottom: 1px solid var(--border);
+    }
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot.r { background: #f87171; } .dot.y { background: #fbbf24; } .dot.g { background: #34d399; }
+    .window-title { margin-left: 8px; font-size: 12px; color: var(--muted); font-weight: 500; }
+    .window-frame img { display: block; width: 100%; height: auto; }
+    .caption { font-size: 13px; color: var(--muted); text-align: center; margin-top: 12px; }
+
+    /* Stats strip */
+    .stats { background: var(--ink); color: #fff; padding: 36px 0; }
+    .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+    .stat-num { font-size: 28px; font-weight: 800; color: #fff; margin-bottom: 4px; }
+    .stat-label { font-size: 14px; color: #cbd5e1; }
+
+    /* Feature cards */
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 26px; box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.05); min-width: 0;
+    }
+    .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+    .icon {
+      width: 42px; height: 42px; border-radius: 10px; background: var(--blue-soft);
+      color: var(--blue); display: flex; align-items: center; justify-content: center;
+      font-size: 21px; font-weight: 700; margin-bottom: 16px;
+    }
+    ul.clean { list-style: none; padding: 0; margin: 0; }
+    ul.clean li { padding-left: 26px; position: relative; margin-bottom: 12px; }
+    ul.clean li::before {
+      content: "✓"; position: absolute; left: 0; top: 0; color: var(--green); font-weight: 800;
+    }
+
+    /* Split section */
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 44px; align-items: center; }
+    .split-reverse .text-col { order: 2; }
+    .split-reverse .img-col { order: 1; }
+    .soft-section { background: #fff; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+
+    /* Screenshot gallery */
+    .shot-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; box-shadow: var(--shadow); display: flex; flex-direction: column; min-width: 0;
+    }
+    .shot-thumb { cursor: zoom-in; overflow: hidden; background: #eef2f7; border-bottom: 1px solid var(--border); }
+    .shot-thumb img { display: block; width: 100%; height: auto; transition: transform .25s ease; }
+    .shot-thumb:hover img { transform: scale(1.02); }
+    .shot-body { padding: 20px 22px; }
+    .shot-body h3 { margin-bottom: 6px; }
+    .shot-body p { margin: 0; font-size: 14.5px; }
+
+    /* Downloads */
+    .os-badge { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--blue); margin-bottom: 6px; }
+    .file-tag {
+      display: inline-block; max-width: 100%; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px;
+      padding: 2px 8px; font-size: 12.5px; color: #1e293b; margin: 3px 4px 3px 0;
+      overflow-wrap: anywhere; word-break: break-word;
+    }
+    .notice {
+      background: var(--amber-bg); border: 1px solid var(--amber-border); color: var(--amber-text);
+      border-radius: 12px; padding: 18px 22px; margin: 26px 0;
+    }
+    .info-box {
+      background: var(--blue-soft); border: 1px solid #bfdbfe; color: #1e3a8a;
+      border-radius: 12px; padding: 18px 22px; margin-top: 28px;
+    }
+    pre.cmd {
+      background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 14px 16px;
+      font-size: 13px; overflow-x: auto; margin: 10px 0 4px;
+    }
+
+    /* FAQ */
+    details.faq { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin-bottom: 12px; }
+    details.faq summary { cursor: pointer; font-weight: 700; color: var(--ink); font-size: 16px; }
+    details.faq p { margin: 12px 0 0; }
+
+    /* CTA banner */
+    .cta-banner {
+      background: linear-gradient(135deg, #1e3a8a, #1d4ed8); color: #fff;
+      border-radius: 20px; padding: 48px; text-align: center;
+    }
+    .cta-banner h2 { color: #fff; }
+    .cta-banner p { color: #dbeafe; max-width: 640px; margin: 0 auto 28px; }
+    .cta-banner .btn-outline { border-color: transparent; }
+
+    /* Footer */
+    footer { padding: 36px 0 48px; border-top: 1px solid var(--border); font-size: 14px; color: var(--muted); background: #fff; }
+    .footer-inner { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed; inset: 0; z-index: 100; background: rgba(15, 23, 42, 0.86);
+      display: none; align-items: center; justify-content: center; padding: 24px; cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: min(1600px, 96vw); max-height: 88vh; border-radius: 10px;
+      box-shadow: 0 30px 90px rgba(0,0,0,.5); background: #fff;
+    }
+    .lightbox-close {
+      position: fixed; top: 18px; right: 24px; background: rgba(255,255,255,.95); color: #0f172a;
+      border: none; border-radius: 999px; width: 42px; height: 42px; font-size: 22px; cursor: pointer;
+    }
+
+    @media (max-width: 960px) {
+      .grid-3 { grid-template-columns: repeat(2, 1fr); }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .split, .split-reverse .text-col, .split-reverse .img-col { grid-template-columns: 1fr; order: initial; }
+      .split { gap: 28px; }
+    }
+    @media (max-width: 640px) {
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      section { padding: 52px 0; }
+      .hero { padding: 46px 0 56px; }
+      .nav-links { gap: 14px; font-size: 14px; }
+      .nav-links a.hide-mobile { display: none; }
+      .cta-banner { padding: 32px 22px; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top"><span class="brand-dot">H</span> Hosechnopf</a>
+    <nav class="nav-links" aria-label="Navigation">
+      <a href="#funktionen">Funktionen</a>
+      <a href="#buchhaltung">Buchhaltung</a>
+      <a href="#screenshots">Screenshots</a>
+      <a href="#download" class="hide-mobile">Installation</a>
+      <a href="#faq" class="hide-mobile">FAQ</a>
+      <a class="btn btn-outline btn-sm" href="https://github.com/luechtdiode/hosechnopf" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero" style="padding-top: 64px;">
+    <div class="wrap">
+      <div class="hero-badge">Kommissions-Warenwirtschaft · Doppelte Buchhaltung · 100 % Offline</div>
+      <h1>Hosechnopf</h1>
+      <p class="hero-lead">
+        Verkaufe Ware im Kundenauftrag, rechne Provisionen und Guthaben auf den Rappen genau ab und führe deine
+        doppelte Buchhaltung im selben Programm. Alles lokal in einer SQLite-Datenbank — ohne Cloud, ohne Abo,
+        ohne Server.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://github.com/luechtdiode/hosechnopf/releases" target="_blank" rel="noopener">
+          Installationspakete laden ↗
+        </a>
+        <a class="btn btn-outline" href="#screenshots">Screenshots ansehen</a>
+        <a class="btn btn-outline" href="https://github.com/luechtdiode/hosechnopf" target="_blank" rel="noopener">
+          Quellcode auf GitHub
+        </a>
+      </div>
+      <div class="platforms">
+        <span class="pill">macOS Universal (Apple Silicon &amp; Intel)</span>
+        <span class="pill">Windows 10 / 11 (x64)</span>
+        <span class="pill">Linux (AppImage &amp; .deb)</span>
+        <span class="pill">Schweizer Franken · CHF 0.05-Rundung</span>
+      </div>
+
+      <div class="window-frame">
+        <div class="window-bar">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          <span class="window-title">Hosechnopf — Kunden &amp; Artikel</span>
+        </div>
+        <img src="screenshots/01-kunden-artikel.png" alt="Hauptansicht von Hosechnopf mit Kennzahlen, Kundenliste und Artikelerfassung" />
+      </div>
+      <p class="caption">Original-Screenshot der Desktop-App mit anonymisiertem Testbestand (Klick auf Galeriebilder unten vergrössert sie).</p>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <div class="stats">
+    <div class="wrap stats-grid">
+      <div>
+        <div class="stat-num">100 % lokal</div>
+        <div class="stat-label">Deine Daten bleiben als SQLite-Datei auf deinem Rechner.</div>
+      </div>
+      <div>
+        <div class="stat-num">CHF 0.05</div>
+        <div class="stat-label">Kaufmännisch gerundete Auszahlungen, Differenzen automatisch gebucht.</div>
+      </div>
+      <div>
+        <div class="stat-num">Soll = Haben</div>
+        <div class="stat-label">Streng ausgeglichene Belege, Korrekturen ausschliesslich per Storno.</div>
+      </div>
+      <div>
+        <div class="stat-num">3 Plattformen</div>
+        <div class="stat-label">Ein und dasselbe Programm auf macOS, Windows und Linux.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FUNKTIONEN -->
+  <section id="funktionen">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Warenwirtschaft &amp; Kundenkonten</span>
+        <h2>Vom Eintreffen der Ware bis zur letzten Auszahlung</h2>
+        <p>Hosechnopf ist für Kommissionsverkäufe gebaut: Artikel gehören einem Kunden, werden verkauft und später abzüglich deiner Kommission ausgezahlt. Jeder Schritt ist nachvollziehbar und automatisch verbucht.</p>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="icon">👥</div>
+          <h3>Kunden &amp; Kommissionssätze</h3>
+          <p>Kundensuche nach Name oder Nummer, Stammdatenpflege und individuelle Kommissionsprozente pro Kunde — oder abweichend pro einzelnem Artikel. Jederzeit Kunden wechseln und Guthaben sofort sehen.</p>
+        </div>
+        <div class="card">
+          <div class="icon">📦</div>
+          <h3>Artikel &amp; Mehrfach-Erfassung</h3>
+          <p>Artikel mit Bezeichnung, Grösse, Preis, Abgabedatum und Kommission erfassen — einzeln oder mit der Anzahl-Funktion gleich mehrere Stück auf einmal. Drei klare Listen: <em>Verfügbar</em>, <em>Verkauft (offen)</em> und <em>Abgerechnet</em>.</p>
+        </div>
+        <div class="card">
+          <div class="icon">🧾</div>
+          <h3>Verkauf mit Datum &amp; Konto</h3>
+          <p>Verkauf mit wählbarem Verkaufsdatum und Zahlungskonto (z. B. Kasse oder Bank). Die Buchhaltung wird in derselben Transaktion geschrieben. „Verkauf rückgängig“ erzeugt eine saubere Stornobuchung statt Daten zu löschen.</p>
+        </div>
+        <div class="card">
+          <div class="icon">💸</div>
+          <h3>Auszahlung mit Vorschau</h3>
+          <p>Artikel per Checkbox einzeln oder alle auf einmal auswählen. Die Vorschau zeigt vor dem Buchen Verkaufssumme, exakten Kundenanteil und den auf <strong>CHF 0.05</strong> gerundeten Auszahlungsbetrag.</p>
+        </div>
+        <div class="card">
+          <div class="icon">📤</div>
+          <h3>CSV- &amp; BKS-Export</h3>
+          <p>Abrechnungen als CSV für Tabellenkalkulationen exportieren oder im Legacy-<strong>BKS-Format</strong> (`.bks` + `.tmp`) für bestehende TextMaker-/Brieftext-Vorlagen weiterverarbeiten.</p>
+        </div>
+        <div class="card">
+          <div class="icon">📊</div>
+          <h3>Stichtags-Kennzahlen</h3>
+          <p>Das Dashboard zeigt für jedes gewählte Stichtagsdatum Verkäufe brutto, Auszahlungen und Kassenbewegung — ergänzt um den laufenden Kassenbestand, offene Kundenguthaben (exakt) und den Gesamtumsatz.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREENSHOTS GALERIE -->
+  <section id="screenshots" class="soft-section">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Einblicke in die Oberfläche</span>
+        <h2>Screenshots aus der laufenden App</h2>
+        <p>Alle Aufnahmen stammen aus der echten Electron-Anwendung und zeigen einen anonymisierten Testbestand — es sind keine echten Personendaten abgebildet. Klicke ein Bild an, um es in voller Auflösung zu sehen.</p>
+      </div>
+
+      <div class="grid-2">
+        <article class="shot-card">
+          <div class="shot-thumb" data-full="screenshots/01-kunden-artikel.png">
+            <img src="screenshots/01-kunden-artikel.png" loading="lazy" alt="Kunden & Artikel Übersicht" />
+          </div>
+          <div class="shot-body">
+            <h3>1. Kundenstamm &amp; Artikelerfassung</h3>
+            <p>Links die Kundensuche mit Kundennummer, Name und Kommissionsprozent; rechts Stammdaten und die Erfassung neuer Artikel mit Anzahl und Abgabedatum. Oben immer sichtbar: die aktuell geöffnete Datenbank und die Kennzahlen.</p>
+          </div>
+        </article>
+
+        <article class="shot-card">
+          <div class="shot-thumb" data-full="screenshots/02-auszahlung-vorschau.png">
+            <img src="screenshots/02-auszahlung-vorschau.png" loading="lazy" alt="Auszahlung mit CHF 0.05 Vorschau" />
+          </div>
+          <div class="shot-body">
+            <h3>2. Auszahlung mit exakter Vorschau</h3>
+            <p>Unter „Verkauft (offen)“ werden Artikel markiert und die Auszahlung vorberechnet: Verkaufssumme, exakter Kundenanteil, Auszahlungsbetrag auf CHF 0.05 gerundet und die Rundungsdifferenz, die automatisch über „Kommission“ ausgeglichen wird. Datum und Zahlungskonto sind frei wählbar.</p>
+          </div>
+        </article>
+
+        <article class="shot-card">
+          <div class="shot-thumb" data-full="screenshots/03-journal.png">
+            <img src="screenshots/03-journal.png" loading="lazy" alt="Buchhaltungsjournal mit Soll- und Haben-Zeilen" />
+          </div>
+          <div class="shot-body">
+            <h3>3. Journal &amp; Belegerfassung</h3>
+            <p>Das Journal zeigt jeden Beleg mit Nummer, Datum, Buchungstext, Herkunfts-Kennzeichen (Verkauf, Auszahlung, Storno usw.) sowie allen Soll- und Haben-Zeilen. Links nach Zeitraum, Konto oder Suchtext filtern, rechts manuelle Mehrzeilen-Belege erfassen.</p>
+          </div>
+        </article>
+
+        <article class="shot-card">
+          <div class="shot-thumb" data-full="screenshots/04-konten-salden.png">
+            <img src="screenshots/04-konten-salden.png" loading="lazy" alt="Kontenbaum und Salden" />
+          </div>
+          <div class="shot-body">
+            <h3>4. Kontenbaum &amp; Salden</h3>
+            <p>Kontenbaum mit Aktiven, Passiven, Aufwand und Ertrag inklusive Gruppenkonten und aktuellen Salden. Jede Kontozeile bietet direkten Zugriff auf den Kontoauszug mit laufendem Saldo. Eigene Konti lassen sich rechts anlegen oder bearbeiten.</p>
+          </div>
+        </article>
+
+        <article class="shot-card" style="grid-column: 1 / -1;">
+          <div class="shot-thumb" data-full="screenshots/05-erfolgsrechnung-bilanz.png">
+            <img src="screenshots/05-erfolgsrechnung-bilanz.png" loading="lazy" alt="Erfolgsrechnung und Saldenbilanz" />
+          </div>
+          <div class="shot-body">
+            <h3>5. Erfolgsrechnung, Bilanz &amp; Bilanzabschluss</h3>
+            <p>Auf einen beliebigen Stichtag gerechnete Erfolgsrechnung (Aufwand/Ertrag) und Saldenbilanz (Aktiven/Passiven). Darunter steht der Bilanzabschluss bereit: Er saldiert alle offenen Erfolgskonten auf das Konto Gewinnvortrag und macht die Bilanz zum Stichtag rund — jederzeit per Storno rückgängig zu machen.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- BUCHHALTUNG -->
+  <section id="buchhaltung">
+    <div class="wrap split">
+      <div class="text-col">
+        <span class="eyebrow">Doppelte Buchhaltung</span>
+        <h2>Ordnung, die ein Prüfer liebt.</h2>
+        <p>Beim Kommissionsverkauf entsteht ein schönes Durcheinander aus Kundengeld, Eigenanteil, Kasse und Rundungsdifferenzen — es sei denn, die Buchhaltung hält von Anfang an mit. Hosechnopf bucht automatisch mit und trennt Forderungen, Guthaben und Ertrag sauber.</p>
+        <ul class="clean">
+          <li><strong>Automatische Buchungen:</strong> Verkäufe (Soll Zahlungskonto / Haben Kundenkreditoren &amp; Kommission) und Auszahlungen (inkl. CHF-0.05-Ausgleich) landen atomar in derselben Transaktion im Journal.</li>
+          <li><strong>Stornos statt Löschen:</strong> Journalbelege werden nie gelöscht. Korrekturen erzeugen einen verlinkten Gegenbeleg — die Geschichte bleibt lückenlos nachvollziehbar.</li>
+          <li><strong>Offene Guthaben abschreiben:</strong> Alte, offene Kundenguthaben nach Kunde gruppiert einsehen und wahlweise pro Artikel, pro Kunde oder gesamt ohne Geldfluss abschreiben. Auch das ist per Storno komplett reversibel.</li>
+          <li><strong>Eröffnungsbeleg für Altbestände:</strong> Beim Umstieg aus einer alten Datenbank lassen sich offene Altguthaben einmalig und idempotent eröffnen.</li>
+          <li><strong>Bilanzabschluss zum Stichtag:</strong> Saldiert die Erfolgskonten auf „Gewinnvortrag“, schützt den Stichtag vor späteren Buchungen und ist idempotent.</li>
+        </ul>
+      </div>
+      <div class="img-col">
+        <div class="window-frame shot-thumb" data-full="screenshots/03-journal.png">
+          <div class="window-bar">
+            <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+            <span class="window-title">Buchhaltung — Journal</span>
+          </div>
+          <img src="screenshots/03-journal.png" loading="lazy" alt="Journal-Detailansicht" />
+        </div>
+        <p class="caption">Journal mit Herkunfts-Pillen („Verkauf“, „Auszahlung“), Soll-/Haben-Zeilen und Storno-Funktion.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- DATEN & IMPORT -->
+  <section class="soft-section">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Deine Daten gehören dir</span>
+        <h2>Lokale Dateien statt Cloud-Konto</h2>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Eine Datei = eine Datenbank</h3>
+          <p>Jede Datenbank ist eine einzelne SQLite-Datei (<code>.sqlite</code>), die du selbst benennst und ablegst — auf der Festplatte, einem USB-Stick oder einem Backup-Laufwerk. Die App merkt sich die zuletzt geöffnete Datei und öffnet sie beim nächsten Start automatisch wieder.</p>
+        </div>
+        <div class="card">
+          <h3>Schneller Wechsel &amp; Mandanten</h3>
+          <p>Verwalte mehrere Bestände (z. B. Ladenlokal, Verein, Testumgebung) parallel. Wechsel jederzeit über <em>Datenbank öffnen…</em>, <em>Neue Datenbank…</em> oder <code>Cmd/Ctrl+O</code> bzw. <code>Cmd/Ctrl+Shift+N</code>. Die Oberfläche lädt alle Ansichten sauber neu.</p>
+        </div>
+        <div class="card">
+          <h3>Kein unbeabsichtigter Testbestand</h3>
+          <p>Installierte Pakete enthalten weder Test- noch Realdaten. Beim allerersten Start fragt dich die App ausdrücklich, ob du eine bestehende Datenbank öffnen oder eine neue leere Datei anlegen möchtest. Beim Öffnen werden ältere Schemas automatisch migriert.</p>
+        </div>
+      </div>
+      <div class="info-box" style="margin-top:24px;">
+        <strong>Migration aus Microsoft Access:</strong> Du kommst von einer alten Access-Datenbank (<code>.mdb</code>)? Das Repository enthält Skripte, um Kunden, Artikel, Konti und Journal via <code>mdbtools</code> nach CSV zu exportieren und in SQLite zu importieren — dedupliziert über Legacy-IDs und Abrechnungsschlüssel. Für Testzwecke gibt es zudem ein Skript, das einen <strong>anonymisierten</strong> Bestand erzeugt.
+      </div>
+    </div>
+  </section>
+
+  <!-- DOWNLOAD & INSTALLATION -->
+  <section id="download">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Herunterladen &amp; loslegen</span>
+        <h2>Installation auf deinem System</h2>
+        <p>Die fertigen Pakete werden über den GitHub-Actions-Workflow automatisch gebaut und liegen als unsignierte Downloads bereit.</p>
+      </div>
+
+      <div class="hero-actions" style="margin-bottom: 28px;">
+        <a class="btn btn-primary" href="https://github.com/luechtdiode/hosechnopf/releases" target="_blank" rel="noopener">Zu GitHub Releases ↗</a>
+        <a class="btn btn-outline" href="https://github.com/luechtdiode/hosechnopf/actions" target="_blank" rel="noopener">GitHub Actions Builds ↗</a>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="os-badge">macOS</div>
+          <h3>Universal (M-Chip &amp; Intel)</h3>
+          <p>
+            <span class="file-tag">Hosechnopf-&lt;version&gt;-universal.dmg</span>
+            <span class="file-tag">Hosechnopf-&lt;version&gt;-universal-mac.zip</span>
+          </p>
+          <p><strong>Installation:</strong> DMG öffnen und <em>Hosechnopf.app</em> in den Ordner „Programme“ ziehen (oder ZIP entpacken). Eine einzige Datei läuft nativ auf Apple Silicon und Intel.</p>
+          <p><strong>Erster Start (unsigniert):</strong> Rechtsklick auf die App → „Öffnen“ → bestätigen. Alternativ im Terminal:</p>
+          <pre class="cmd">xattr -dr com.apple.quarantine \
+  /Applications/Hosechnopf.app</pre>
+          <p class="caption" style="text-align:left; margin-top:8px;">Das Schliessen des Fensters oder <code>Cmd+Q</code> beendet die App vollständig.</p>
+        </div>
+
+        <div class="card">
+          <div class="os-badge">Windows</div>
+          <h3>Windows 10 / 11 (x64)</h3>
+          <p><span class="file-tag">Hosechnopf-Setup-&lt;version&gt;-x64.exe</span></p>
+          <p><strong>Installation:</strong> Setup-Assistent mit wählbarem Installationsordner. Installiert pro Benutzer — es sind <strong>keine Administratorrechte</strong> nötig. Desktop- und Startmenü-Verknüpfungen werden automatisch angelegt.</p>
+          <p><strong>Erster Start (SmartScreen):</strong> Da der Installer nicht code-signiert ist, zeigt Windows unter Umständen SmartScreen an. Klicke auf <em>„Weitere Informationen“</em> und dann auf <em>„Trotzdem ausführen“</em>.</p>
+          <p class="caption" style="text-align:left;">Die Deinstallation läuft über die Windows-App-Einstellungen. Deine Datenbankdateien werden dabei nicht gelöscht.</p>
+        </div>
+
+        <div class="card">
+          <div class="os-badge">Linux</div>
+          <h3>Debian / Ubuntu &amp; Universal</h3>
+          <p>
+            <span class="file-tag">hosechnopf_&lt;version&gt;_amd64.deb</span>
+            <span class="file-tag">Hosechnopf-&lt;version&gt;.AppImage</span>
+          </p>
+          <p><strong>.deb-Paket (empfohlen für Debian/Ubuntu):</strong> Installiert Abhängigkeiten und Menüeinträge automatisch mit.</p>
+          <pre class="cmd">sudo apt install ./hosechnopf_*_amd64.deb</pre>
+          <p style="margin-top:12px;"><strong>AppImage (portabel):</strong> Ausführbar machen und starten (benötigt FUSE, z. B. <code>libfuse2t64</code> bzw. <code>libfuse2</code>).</p>
+          <pre class="cmd">chmod +x Hosechnopf-*.AppImage
+./Hosechnopf-*.AppImage</pre>
+        </div>
+      </div>
+
+      <div class="notice">
+        <strong>Wichtig vor dem ersten echten Buchungslauf:</strong>
+        Die installierten Apps sind <strong>nicht mit einem kostenpflichtigen Entwicklerzertifikat signiert</strong> (daher die oben beschriebenen Sicherheitsdialoge des Betriebssystems). Lege zunächst in den Einstellungen deine Standardkonti und Kontenstruktur fest oder öffne eine bestehende SQLite-Sicherung. Prüfe Downloads bei Bedarf anhand der im Release beigefügten Prüfsummen (<code>SHA256SUMS.txt</code>).
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="soft-section">
+    <div class="wrap" style="max-width: 880px;">
+      <div class="section-head">
+        <span class="eyebrow">Häufige Fragen</span>
+        <h2>Gut zu wissen</h2>
+      </div>
+
+      <details class="faq" open>
+        <summary>Wo speichert Hosechnopf meine Daten?</summary>
+        <p>In der SQLite-Datei, die du beim Start ausgewählt oder neu angelegt hast. Du bestimmst den Speicherort vollständig selbst. Für Backups beendest du die App kurz und kopierst die <code>.sqlite</code>-Datei an einen sicheren Ort (oder nutzt deine gewohnte Backup-Software).</p>
+      </details>
+      <details class="faq">
+        <summary>Kann ich Hosechnopf ohne Echtdaten ausprobieren?</summary>
+        <p>Ja. Klicke einfach auf „Neue Datenbank…“ und lege eine separate Testdatei an — deine echte Datenbank wird dabei nicht verändert. Für Entwicklerinnen und Entwickler öffnet der Entwicklungsmodus (<code>npm start</code>) automatisch einen mitgelieferten anonymisierten Testbestand.</p>
+      </details>
+      <details class="faq">
+        <summary>Braucht die App Internet oder eine Cloud?</summary>
+        <p>Nein. Die Anwendung arbeitet vollständig offline auf deinem Gerät. Es gibt keinen Server, kein Benutzerkonto, kein Tracking und keine Telemetrie. Internet brauchst du nur zum Herunterladen.</p>
+      </details>
+      <details class="faq">
+        <summary>Was passiert, wenn ich eine Buchung falsch erfasst habe?</summary>
+        <p>Korrekturen erfolgen über die Storno-Funktion im Journal (bzw. „Verkauf rückgängig“ oder „Abrechnung rückgängig“). Dabei wird ein ausgleichender Gegenbeleg geschrieben — der ursprüngliche Beleg bleibt mit Vermerk erhalten, sodass Summen und Prüfpfade stimmen.</p>
+      </details>
+      <details class="faq">
+        <summary>Funktioniert die App auch auf älteren Intel-Macs und modernen M-Macs?</summary>
+        <p>Ja. Das macOS-Paket ist ein Universal-Binary, das sowohl die Intel-Architektur (x86_64) als auch Apple Silicon (arm64) enthält. Für Windows und Linux gibt es x64-Pakete.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section>
+    <div class="wrap">
+      <div class="cta-banner">
+        <h2>Bereit für ordentliche Kommission?</h2>
+        <p>Lade dir Hosechnopf für macOS, Windows oder Linux herunter und starte mit einer leeren Testdatenbank — ganz in Ruhe und ohne deine Echtdaten anzufassen.</p>
+        <div class="hero-actions" style="justify-content:center; margin-bottom:0;">
+          <a class="btn btn-primary" style="background:#fff; color:#1e3a8a;" href="https://github.com/luechtdiode/hosechnopf/releases" target="_blank" rel="noopener">Jetzt herunterladen ↗</a>
+          <a class="btn btn-outline" href="https://github.com/luechtdiode/hosechnopf" target="_blank" rel="noopener">Auf GitHub entdecken</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap footer-inner">
+    <div><strong>Hosechnopf</strong> — Kommissions-Warenwirtschaft &amp; doppelte Buchhaltung · Offline · SQLite · CHF</div>
+    <div><a href="https://github.com/luechtdiode/hosechnopf">Quellcode &amp; Issues auf GitHub</a></div>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Vergrösserter Screenshot">
+  <button class="lightbox-close" type="button" aria-label="Schliessen">×</button>
+  <img id="lightboxImg" alt="Vergrösserter Screenshot" />
+</div>
+
+<script>
+  (function () {
+    var lb = document.getElementById('lightbox');
+    var lbImg = document.getElementById('lightboxImg');
+    function open(src, alt) {
+      lbImg.src = src;
+      lbImg.alt = alt || 'Vergrösserter Screenshot';
+      lb.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+    function close() {
+      lb.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+    document.querySelectorAll('.shot-thumb[data-full]').forEach(function (el) {
+      el.addEventListener('click', function () { open(el.getAttribute('data-full')); });
+    });
+    lb.addEventListener('click', close);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') close();
+    });
+  })();
+</script>
+
+</body>
+</html>

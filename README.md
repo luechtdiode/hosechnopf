@@ -46,6 +46,15 @@ Workflow: `.github/workflows/build-packages.yml` („Unsignierte Installationspa
   - **Windows:** Im SmartScreen-Dialog auf „Weitere Informationen“ → „Trotzdem ausführen“ klicken.
   - **Linux:** `.deb` mit `sudo apt install ./hosechnopf_*_amd64.deb` installieren (zieht Abhängigkeiten automatisch nach) oder AppImage ausführbar machen (`chmod +x Hosechnopf-*.AppImage`) und starten (benötigt FUSE, unter Ubuntu `libfuse2t64` bzw. `libfuse2`).
 
+### Prospekt-Webseite (GitHub Pages)
+
+Die statische Produktseite liegt in `docs/` (`index.html`, `.nojekyll` und Retina-Screenshots in `docs/screenshots/` — alle Screenshots zeigen den anonymisierten Testbestand). Sie benötigt keinen Build-Schritt und keine externen Abhängigkeiten.
+
+Zum Veröffentlichen:
+1. `docs/` committen und nach `main` pushen.
+2. Im GitHub-Repository unter **Settings → Pages** bei *Build and deployment* **Source: „Deploy from a branch“** und **Branch: `main` / Ordner: `/docs`** wählen und speichern.
+3. Nach kurzer Zeit ist die Seite unter `https://luechtdiode.github.io/hosechnopf/` erreichbar. Lokal lässt sich `docs/index.html` auch direkt im Browser öffnen.
+
 ## Funktionen
 
 - **Kunden & Artikel**: Kundensuche/CRUD, drei Artikelansichten (Verfügbar / Verkauft offen / Abgerechnet), Batch-Erfassung, Bearbeiten/Löschen/Verkaufen mit wählbarem Verkaufsdatum und Zahlungskonto, Verkauf rückgängig (per Stornobuchung).
