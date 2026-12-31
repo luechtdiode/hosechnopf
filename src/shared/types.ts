@@ -134,6 +134,12 @@ export interface ClosingStatus {
   hasEntriesAfterCutoff: boolean;
 }
 
+export interface DbInfo {
+  file: string;
+  name: string;
+  isDevSample: boolean;
+}
+
 export type ItemStatus = 'available' | 'sold' | 'settled';
 
 export interface OpenCreditItem {

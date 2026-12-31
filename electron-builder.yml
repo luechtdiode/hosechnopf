@@ -1,0 +1,42 @@
+appId: ch.hosechnopf
+productName: Hosechnopf
+asar: true
+npmRebuild: false
+directories:
+  app: .
+  output: dist-package
+files:
+  - package.json
+  - dist/src/**/*
+  - app/dist/app/browser/**/*
+mac:
+  category: public.app-category.business
+  identity: null
+  target:
+    - zip
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: ${productName}-Setup-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Hosechnopf
+  deleteAppDataOnUninstall: false
+linux:
+  executableName: hosechnopf
+  maintainer: "Hosechnopf <maintainers@users.noreply.github.com>"
+  syncDesktopName: true
+  category: Office
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64

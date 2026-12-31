@@ -1,5 +1,5 @@
 {
-  "name": "hosechnopf-modern",
+  "name": "hosechnopf",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -15,8 +15,10 @@
     "test:all": "npm test && npm run test:ui",
     "lint": "tsc -p tsconfig.json --noEmit && tsc -p app/tsconfig.app.json --noEmit",
     "import:access": "tsx scripts/import-access.ts",
-    "export:mdb": "./scripts/export-mdb.sh ../Hosechnopf_Hauptbuch.mdb export && tsx scripts/import-access.ts export hosechnopf.sqlite",
-    "smoke": "npm run build && HOSECHNOPF_SMOKE_TEST=1 electron ."
+    "export:mdb": "./scripts/export-mdb.sh ../Hosechnopf_Hauptbuch.mdb export && tsx scripts/import-access.ts export db/hosechnopf.sqlite",
+    "smoke": "npm run build && HOSECHNOPF_SMOKE_TEST=1 electron .",
+    "dist": "npm run build && electron-builder",
+    "dist:dir": "npm run build && electron-builder --dir"
   },
   "dependencies": {
     "zod": "^3.24.1"
@@ -26,10 +28,14 @@
     "concurrently": "^10.1.0",
     "cross-env": "^10.1.0",
     "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.18",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8",
     "wait-on": "^9.5.1"
-  }
+  },
+  "description": "Hosechnopf – Kundenkonten, Warenwirtschaft und Buchhaltung",
+  "author": "Hosechnopf",
+  "desktopName": "Hosechnopf"
 }

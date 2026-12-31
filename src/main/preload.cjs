@@ -1,6 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('hosechnopf', {
+  db: {
+    info: () => ipcRenderer.invoke('db:info'),
+    open: () => ipcRenderer.invoke('db:open'),
+    newFile: () => ipcRenderer.invoke('db:new')
+  },
   customers: {
     list: (search) => ipcRenderer.invoke('customers:list', search),
     create: (input) => ipcRenderer.invoke('customers:create', input),

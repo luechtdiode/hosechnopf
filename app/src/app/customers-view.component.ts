@@ -57,6 +57,20 @@ export class CustomersViewComponent implements OnInit {
   constructor(public api: ApiService) {}
 
   async ngOnInit() {
+    await this.reload();
+  }
+
+  async reload() {
+    this.selectedCustomer = null;
+    this.items = [];
+    this.selectedItemIds.clear();
+    this.payouts = [];
+    this.preview = null;
+    this.editingItemId = null;
+    this.customerForm = this.emptyCustomerForm();
+    this.itemForm = this.emptyItemForm();
+    this.salePaymentAccountId = null;
+    this.payoutPaymentAccountId = null;
     await this.loadCustomers();
     try {
       const [accounts, cfg] = await Promise.all([this.api.accounts.list(), this.api.booking.getConfig()]);

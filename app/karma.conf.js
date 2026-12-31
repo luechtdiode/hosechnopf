@@ -3,7 +3,9 @@ const candidates = [
   process.env.CHROME_BIN,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome',
-  '/usr/bin/chromium-browser'
+  '/usr/bin/chromium-browser',
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'
 ].filter(Boolean);
 for (const c of candidates) {
   if (fs.existsSync(c)) { process.env.CHROME_BIN = c; break; }

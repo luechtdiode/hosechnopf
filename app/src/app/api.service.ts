@@ -11,6 +11,7 @@ export class ApiService {
     return w.hosechnopf;
   }
 
+  get db() { return this.bridge.db; }
   get customers() { return this.bridge.customers; }
   get items() { return this.bridge.items; }
   get payouts() { return this.bridge.payouts; }

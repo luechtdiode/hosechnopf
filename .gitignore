@@ -1,8 +1,25 @@
 /node_modules
 /dist
+/dist-package
+/dist-*
 .env
 .idea
 .smoke
 .DS_Store
 npm-debug.log
 yarn-error.log
+
+# Signatur-Zertifikate und Notarisierungs-Schlüssel niemals committen:
+*.p12
+*.p8
+*.cer
+
+# Reale MDB-Exporte / reale DBs enthalten Personendaten – nicht committen.
+/export/
+/db/*.sqlite
+/db/*.sqlite-shm
+/db/*.sqlite-wal
+/db/backups/
+# Anonymisierter Dev-Testbestand (git-tauglich):
+!/export-anonym/
+!/db/dev-anonym.sqlite

@@ -4,6 +4,11 @@ import { AppComponent } from './app.component';
 describe('AppComponent', () => {
   it('creates and switches tabs', async () => {
     (window as unknown as { hosechnopf?: unknown }).hosechnopf = {
+      db: {
+        info: async () => ({ file: '/tmp/dev-anonym.sqlite', name: 'dev-anonym.sqlite', isDevSample: true }),
+        open: async () => ({ opened: false }),
+        newFile: async () => ({ created: false })
+      },
       report: {
         overview: async () => ({
           date: '2026-01-01', dailyIncomeCents: 0, dailyPayoutsCents: 0, openCreditSalesCents: 0,

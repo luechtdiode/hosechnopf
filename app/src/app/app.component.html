@@ -4,8 +4,30 @@
     <span class="pill">Offline · SQLite · CHF</span>
   </div>
 
+  <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:8px 12px; margin-bottom:10px;">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <span class="muted">Datenbank:</span>
+      @if (dbInfo) {
+        <strong [title]="dbInfo.file">{{ dbInfo.name }}</strong>
+        @if (dbInfo.isDevSample) {
+          <span class="pill" style="background:#fff3cd; color:#7a5b00; border-color:#f0d57a;">Testbestand (anonym)</span>
+        }
+        <span class="muted" style="font-size:12px;">{{ dbInfo.file }}</span>
+      } @else {
+        <span class="muted">Keine Datenbank geöffnet</span>
+      }
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button type="button" (click)="openDb()">Datenbank öffnen…</button>
+      <button type="button" (click)="createDb()">Neue Datenbank…</button>
+    </div>
+  </div>
+
   @if (error) {
     <div class="error">{{ error }}</div>
+  }
+  @if (notice) {
+    <div class="banner">{{ notice }}</div>
   }
   @if (!api.available) {
     <div class="banner">Für den vollständigen Betrieb die App über Electron starten (npm run start:electron).</div>

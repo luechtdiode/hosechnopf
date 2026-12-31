@@ -1,0 +1,13 @@
+ID,Kontobezeichnung,KontoTyp,SuperKonto,Eroeffnungssaldo
+2,"Bilanz","Bilanzkonto",0,
+3,"Kasse","Bilanzkonto",2,0.0000
+4,"PC","Bilanzkonto",2,0.0000
+5,"Kreditoren","Bilanzkonto",2,0.0000
+6,"Erfolgsrechnung","Erfolgskonto",0,
+7,"Kleider","Erfolgskonto",6,0.0000
+8,"Privat","Erfolgskonto",6,0.0000
+9,"Atelier","Erfolgskonto",6,0.0000
+10,"Miete","Erfolgskonto",6,0.0000
+11,"Telefon","Erfolgskonto",6,0.0000
+12,"Versicherung","Erfolgskonto",6,0.0000
+13,"Sonstiger Aufwand","Erfolgskonto",6,0.0000

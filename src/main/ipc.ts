@@ -4,8 +4,25 @@ import path from 'node:path';
 import { buildLegacyBks, buildPayoutCsv } from '../domain/exportFormat.js';
 import { channels, schemas } from '../shared/ipc.js';
 import { Store } from '../db/repository.js';
+import type { DbInfo } from '../shared/types.js';
 
-export function registerIpc(store: Store): void {
+export interface DbIpcHandlers {
+  getDbInfo(): DbInfo | null;
+  showOpenDbDialog(): Promise<{ opened: boolean; file?: string }>;
+  showNewDbDialog(): Promise<{ created: boolean; file?: string }>;
+}
+
+export function registerIpc(getStore: () => Store, dbHandlers: DbIpcHandlers): void {
+  const store = new Proxy({} as Store, {
+    get(_target, prop) {
+      const value = (getStore() as unknown as Record<PropertyKey, unknown>)[prop];
+      return typeof value === 'function' ? (value as Function).bind(getStore()) : value;
+    }
+  });
+
+  ipcMain.handle(channels.dbInfo, () => dbHandlers.getDbInfo());
+  ipcMain.handle(channels.dbOpen, async () => dbHandlers.showOpenDbDialog());
+  ipcMain.handle(channels.dbNew, async () => dbHandlers.showNewDbDialog());
   ipcMain.handle(channels.payoutsExport, async (_e, payload: unknown) => {
     const { payoutId, format } = payload as { payoutId: number; format: 'csv' | 'bks' };
     schemas.id.parse(payoutId);

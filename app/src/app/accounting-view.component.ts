@@ -101,6 +101,25 @@ export class AccountingViewComponent implements OnInit {
     await this.load();
   }
 
+  async reload() {
+    this.statementAccountId = null;
+    this.statement = null;
+    this.closingStatus = null;
+    this.closingAccounts = [];
+    this.closingCarryforwardId = 0;
+    this.accountForm = { id: null, name: '', accountClass: 'aktiv', parentId: null, openingBalance: '0.00', isGroup: false };
+    this.selectedItemIds.clear();
+    this.expandedCustomerIds.clear();
+    this.filter = { from: '', to: '', accountId: null, search: '' };
+    this.entryForm = { entryDate: localTodayIso(), text: '' };
+    this.lineDrafts = [
+      { accountId: null, side: 'debit', amount: '' },
+      { accountId: null, side: 'credit', amount: '' }
+    ];
+    await this.load();
+    if (this.subTab === 'abschluss') await this.loadAbschluss();
+  }
+
   chf(cents: number) { return this.api.formatChf(cents); }
 
   private cleanError(e: unknown): string {

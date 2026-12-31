@@ -120,6 +120,12 @@ export interface ClosingStatus {
   hasEntriesAfterCutoff: boolean;
 }
 
+export interface DbInfo {
+  file: string;
+  name: string;
+  isDevSample: boolean;
+}
+
 export interface OpenCreditItem {
   itemId: number;
   customerId: number;
@@ -174,6 +180,11 @@ export interface Overview {
 }
 
 export interface HosechnopfBridge {
+  db: {
+    info(): Promise<DbInfo | null>;
+    open(): Promise<{ opened: boolean; file?: string }>;
+    newFile(): Promise<{ created: boolean; file?: string }>;
+  };
   customers: {
     list(search?: string): Promise<Customer[]>;
     create(input: Omit<Customer, 'id'>): Promise<Customer>;

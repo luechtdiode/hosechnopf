@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 export const channels = {
+  dbInfo: 'db:info',
+  dbOpen: 'db:open',
+  dbNew: 'db:new',
   customersList: 'customers:list',
   customersCreate: 'customers:create',
   customersUpdate: 'customers:update',
@@ -169,6 +172,11 @@ export const schemas = {
 } as const;
 
 export interface HosechnopfApi {
+  db: {
+    info(): Promise<import('./types.js').DbInfo | null>;
+    open(): Promise<{ opened: boolean; file?: string }>;
+    newFile(): Promise<{ created: boolean; file?: string }>;
+  };
   customers: {
     list(search?: string): Promise<import('./types.js').Customer[]>;
     create(input: z.infer<typeof schemas.customersCreate>): Promise<import('./types.js').Customer>;
