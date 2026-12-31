@@ -36,7 +36,7 @@ Workflow: `.github/workflows/build-packages.yml` („Unsignierte Installationspa
 
 - **Auslöser:** Push auf `main`/`master`, Pull Requests, manuell (`workflow_dispatch`) sowie Git-Tags `v*`.
 - **Läuft in Matrix auf nativen Runnern** (nach Lint, Vitest und Karma-UI-Tests):
-  - `macos-14`: **macOS Universal** (`arm64` + `x86_64` in einer Datei) als `.dmg` und `.zip` (`Hosechnopf-<version>-universal.dmg`, `Hosechnopf-<version>-universal-mac.zip`).
+  - `macos-15-intel`: **macOS Universal** (`arm64` + `x86_64` in einer Datei) als `.dmg` und `.zip` (`Hosechnopf-<version>-universal.dmg`, `Hosechnopf-<version>-universal-mac.zip`).
   - `windows-latest`: **Windows x64** NSIS-Installer (`Hosechnopf-Setup-<version>-x64.exe`, pro Benutzer ohne Admin-Rechte installierbar).
   - `ubuntu-latest`: **Linux x64** als `.AppImage` und `.deb` (`hosechnopf_<version>_amd64.deb`).
 - **Ergebnis:** Pro Plattform ein Download-Artefakt unter *Actions → Run → Artifacts* (`*-unsigned`, 30 Tage Aufbewahrung). Bei einem Push eines Tags `v*` (z. B. `git tag v0.1.0 && git push origin v0.1.0`) werden zusätzlich alle Pakete plus `SHA256SUMS.txt` automatisch an ein **GitHub Release** angehängt.

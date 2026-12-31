@@ -4,7 +4,7 @@ import { openDatabase } from '../src/db/database.js';
 import { Store } from '../src/db/repository.js';
 import { importAccessCsv } from '../src/import/importAccess.js';
 
-const exportDir = path.resolve('export');
+const exportDir = path.resolve('export-anonym');
 
 describe('rebuild import (legacy sales as real journal entries)', () => {
   it('books each sold item as sale and each imported payout without MDB journal/opening/storno', () => {

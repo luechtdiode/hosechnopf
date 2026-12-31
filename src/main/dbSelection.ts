@@ -18,8 +18,9 @@ export function resolveStartupDbDecision(opts: {
   const envDb = opts.envDb?.trim();
   if (envDb) return { kind: 'open', file: path.resolve(envDb) };
   if (!opts.isPackaged) return { kind: 'open', file: path.resolve(opts.devSamplePath) };
-  if (opts.lastDbPath && opts.lastDbExists(opts.lastDbPath)) {
-    return { kind: 'open', file: path.resolve(opts.lastDbPath) };
+  if (opts.lastDbPath) {
+    const resolvedLast = path.resolve(opts.lastDbPath);
+    if (opts.lastDbExists(resolvedLast)) return { kind: 'open', file: resolvedLast };
   }
   return { kind: 'prompt' };
 }

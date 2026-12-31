@@ -112,7 +112,7 @@ permissions:
 
 jobs:
   build-sign-notarize:
-    runs-on: macos-14
+    runs-on: macos-15-intel
     environment: release
     steps:
       - name: Repository auschecken
@@ -245,7 +245,7 @@ Die Schritte `npm ci`, `npm run lint` usw. laufen über `defaults.run.working-di
 ### Intel-Macs oder Universal-App statt nur Apple Silicon
 Im YAML in den Schritten „Signieren & Notarisieren“ und „Verifizieren“:
 - Statt `--arm64` → `--universal` (für Intel + Apple Silicon in einer Datei; ZIP wird ca. 220 MB groß statt 112 MB), oder
-- Zusätzlich einen zweiten Build-Lauf mit `--x64` auf Runner `macos-13` (Intel) einrichten.
+- Zusätzlich einen zweiten Build-Lauf mit `--x64` auf Runner `macos-15-intel` (Intel) einrichten (ARM64-only Builds laufen auf `macos-15`).
 
 ---
 

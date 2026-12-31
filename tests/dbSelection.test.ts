@@ -56,13 +56,14 @@ describe('DB-Auswahl beim Start (Dev vs. Distributable)', () => {
   });
 
   it('Distributable öffnet eine bereits explizit gewählte, existierende Datenbank erneut', () => {
+    const savedDb = path.resolve('Users', 'x', 'Dokumente', 'meine-hosechnopf.sqlite');
     const decision = resolveStartupDbDecision({
       isPackaged: true,
       devSamplePath: devSample,
-      lastDbPath: '/Users/x/Dokumente/meine-hosechnopf.sqlite',
-      lastDbExists: (f) => f === path.resolve('/Users/x/Dokumente/meine-hosechnopf.sqlite')
+      lastDbPath: savedDb,
+      lastDbExists: (f) => f === savedDb
     });
-    expect(decision).toEqual({ kind: 'open', file: path.resolve('/Users/x/Dokumente/meine-hosechnopf.sqlite') });
+    expect(decision).toEqual({ kind: 'open', file: savedDb });
   });
 
   it('erkennt den anonymisierten Testbestand am Dateinamen', () => {
