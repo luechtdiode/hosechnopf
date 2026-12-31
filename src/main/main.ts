@@ -101,9 +101,62 @@ export async function chooseDbWithDialog(owner?: BrowserWindow): Promise<'open' 
   return 'quit';
 }
 
+function formatDbFsError(e: unknown, file: string): string {
+  const err = e as NodeJS.ErrnoException;
+  const code = typeof err?.code === 'string' ? err.code : '';
+  const base = `${err?.message ?? String(e)}\n\nPfad: ${file}`;
+  const permission = code === 'EACCES' || code === 'EPERM';
+  if (!permission) return base;
+
+  const winHint = process.platform === 'win32'
+    ? [
+        '',
+        'Mögliche Ursache unter Windows: Der „Kontrollierte Ordnerzugriff" (Windows-Sicherheit / Ransomware-Schutz) blockiert den Zugriff auf geschützte Ordner wie „Dokumente".',
+        'Lösung: Wählen Sie einen anderen Speicherort (z. B. einen eigenen Ordner wie C:\\Hosechnopf oder den Downloads-Ordner) oder erlauben Sie Hosechnopf unter „Windows-Sicherheit → Viren- & Bedrohungsschutz → Ransomware-Schutz → Zugriff durch kontrollierte Ordner zulassen".'
+      ].join('\n')
+    : [
+        '',
+        'Mögliche Ursache: Keine Schreibberechtigung für diesen Ordner. Wählen Sie einen Ordner, für den Ihr Benutzerkonto Schreibrechte hat.'
+      ].join('\n');
+  return base + winHint;
+}
+
+function isPermissionFsError(e: unknown): boolean {
+  const code = (e as NodeJS.ErrnoException)?.code;
+  return code === 'EACCES' || code === 'EPERM';
+}
+
+function canWriteInDir(dir: string): boolean {
+  try {
+    if (!dir) return false;
+    fs.mkdirSync(dir, { recursive: true });
+    const probe = path.join(dir, `.hosechnopf-write-test-${process.pid}-${Date.now()}.tmp`);
+    fs.writeFileSync(probe, 'ok');
+    fs.unlinkSync(probe);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function defaultDbDir(): string {
+  const candidates = [
+    app.getPath('documents'),
+    path.join(app.getPath('home'), 'Documents'),
+    app.getPath('downloads'),
+    app.getPath('home'),
+    path.join(app.getPath('userData'), 'datenbanken')
+  ];
+  for (const dir of candidates) {
+    if (canWriteInDir(dir)) return dir;
+  }
+  return app.getPath('userData');
+}
+
 export async function showOpenDbDialog(owner?: BrowserWindow): Promise<{ opened: boolean; file?: string }> {
   const opts = {
     title: 'Datenbank öffnen',
+    defaultPath: defaultDbDir(),
     properties: ['openFile' as const, 'createDirectory' as const],
     filters: [
       { name: 'SQLite Datenbank', extensions: ['sqlite', 'db'] },
@@ -116,7 +169,10 @@ export async function showOpenDbDialog(owner?: BrowserWindow): Promise<{ opened:
   try {
     openDbFile(res.filePaths[0]);
   } catch (e) {
-    dialog.showErrorBox('Datenbank konnte nicht geöffnet werden', `${(e as Error).message}\n\nPfad: ${res.filePaths[0]}`);
+    dialog.showErrorBox('Datenbank konnte nicht geöffnet werden', formatDbFsError(e, res.filePaths[0]));
+    if (isPermissionFsError(e)) {
+      return showOpenDbDialog(owner);
+    }
     return { opened: false };
   }
   return { opened: true, file: res.filePaths[0] };
@@ -125,7 +181,7 @@ export async function showOpenDbDialog(owner?: BrowserWindow): Promise<{ opened:
 export async function showNewDbDialog(owner?: BrowserWindow): Promise<{ created: boolean; file?: string }> {
   const opts = {
     title: 'Neue Datenbank anlegen',
-    defaultPath: path.join(app.getPath('documents'), 'hosechnopf.sqlite'),
+    defaultPath: path.join(defaultDbDir(), 'hosechnopf.sqlite'),
     filters: [{ name: 'SQLite Datenbank', extensions: ['sqlite'] }]
   };
   const w = owner ?? BrowserWindow.getFocusedWindow() ?? undefined;
@@ -151,7 +207,10 @@ export async function showNewDbDialog(owner?: BrowserWindow): Promise<{ created:
       createNewDbFile(target);
     }
   } catch (e) {
-    dialog.showErrorBox('Datenbank konnte nicht angelegt werden', `${(e as Error).message}\n\nPfad: ${target}`);
+    dialog.showErrorBox('Datenbank konnte nicht angelegt werden', formatDbFsError(e, target));
+    if (isPermissionFsError(e)) {
+      return showNewDbDialog(owner);
+    }
     return { created: false };
   }
   return { created: true, file: target };
