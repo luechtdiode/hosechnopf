@@ -1,5 +1,11 @@
 # Hosechnopf (Electron + Angular + SQLite)
 
+# Anwender
+
+siehe Hompage auf [https://luechtdiode.github.io/hosechnopf/](https://luechtdiode.github.io/hosechnopf/)
+
+# Entwickler
+
 ## Start
 
 ```bash
