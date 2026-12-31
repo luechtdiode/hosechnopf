@@ -1,0 +1,517 @@
+@if (error) {
+  <div class="error">{{ error }} <button type="button" (click)="error = ''">×</button></div>
+}
+@if (notice) {
+  <div class="banner" style="background:#ecfdf5; color:#065f46; border-color:#a7f3d0;">{{ notice }}</div>
+}
+
+<div class="tabs">
+  <button type="button" [class.active]="subTab === 'journal'" (click)="subTab = 'journal'">Journal</button>
+  <button type="button" [class.active]="subTab === 'guthaben'" (click)="subTab = 'guthaben'">Offene Guthaben</button>
+  <button type="button" [class.active]="subTab === 'konten'" (click)="subTab = 'konten'">Konten &amp; Salden</button>
+  <button type="button" [class.active]="subTab === 'abschluss'" (click)="subTab = 'abschluss'; loadAbschluss()">Erfolgsrechnung &amp; Bilanz</button>
+  <button type="button" [class.active]="subTab === 'einstellungen'" (click)="subTab = 'einstellungen'">Einstellungen</button>
+</div>
+
+@if (subTab === 'journal') {
+  @if (openingStatus && openingStatus.existingEntryId == null && openingStatus.amountCents > 0) {
+    <div class="banner">
+      Offene Kundenguthaben aus dem MDB-Bestand (<strong>{{ chf(openingStatus.amountCents) }}</strong>) sind noch nicht als Eröffnungsbeleg verbucht.
+      <button type="button" style="margin-left:10px;" (click)="subTab = 'einstellungen'">Zum Eröffnungsbeleg</button>
+    </div>
+  }
+
+  <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap: 14px; align-items:start;">
+    <div class="card">
+      <div class="toolbar" style="justify-content:space-between;">
+        <h2>Journal (Belege)</h2>
+        <button type="button" (click)="load()">Aktualisieren</button>
+      </div>
+      <div class="row">
+        <label>Von <input type="date" [(ngModel)]="filter.from" (change)="applyFilter()" /></label>
+        <label>Bis <input type="date" [(ngModel)]="filter.to" (change)="applyFilter()" /></label>
+        <label>Konto
+          <select [(ngModel)]="filter.accountId" (change)="applyFilter()">
+            <option [ngValue]="null">Alle Konti</option>
+            @for (a of accounts; track a.id) {
+              <option [ngValue]="a.id">{{ a.name }}</option>
+            }
+          </select>
+        </label>
+        <label>Suchtext <input [(ngModel)]="filter.search" (keyup)="applyFilter()" placeholder="Buchungstext" /></label>
+        <button type="button" (click)="resetFilter()">Zurücksetzen</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Nr. / Datum</th>
+            <th>Buchungstext &amp; Buchungszeilen</th>
+            <th class="right">Betrag</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (j of journal; track j.id) {
+            <tr [style.opacity]="j.reversedById ? 0.65 : 1">
+              <td style="white-space:nowrap;">
+                <strong>#{{ j.id }}</strong><br />
+                <span class="muted">{{ j.entryDate }}</span>
+              </td>
+              <td>
+                <div>
+                  {{ j.text }}
+                  <span class="pill" style="margin-left:6px;">{{ sourceTypeLabel(j.sourceType) }}</span>
+                  @if (j.sourceType === 'storno' && j.stornoOfId) { <span class="muted"> zu #{{ j.stornoOfId }}</span> }
+                  @if (j.reversedById) { <span class="muted"> · storniert durch #{{ j.reversedById }}</span> }
+                </div>
+                <div style="margin-top:4px;">
+                  @for (l of j.lines; track l.id) {
+                    <div style="font-size:12px;">
+                      <span style="display:inline-block; width:34px; color:#475569;">{{ l.side === 'debit' ? 'Soll' : 'Haben' }}</span>
+                      {{ accountName(l.accountId) }}
+                      <span class="right" style="float:right; margin-right:20px;">{{ chf(l.amountCents) }}</span>
+                    </div>
+                  }
+                </div>
+              </td>
+              <td class="right" style="white-space:nowrap;">
+                {{ chf(j.debitTotalCents) }}
+                @if (j.debitTotalCents !== j.creditTotalCents) {
+                  <div class="muted" style="color:#b91c1c;">nicht ausgeglichen</div>
+                }
+              </td>
+              <td class="right">
+                @if (j.sourceType !== 'storno' && j.reversedById == null) {
+                  <button type="button" (click)="stornoEntry(j)" [disabled]="busy">Storno</button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="muted">Keine Buchungen im gewählten Zeitraum</td></tr>
+          }
+        </tbody>
+      </table>
+      <p class="muted">Journalbelege sind unveränderlich. Korrekturen erfolgen per Storno-Gegenbuchung.</p>
+    </div>
+
+    <div class="card">
+      <h2>Buchung erfassen</h2>
+      <div class="row">
+        <label style="max-width:150px;">Datum <input type="date" [(ngModel)]="entryForm.entryDate" /></label>
+        <label>Buchungstext <input [(ngModel)]="entryForm.text" placeholder="z.B. Miete, Wareneinkauf …" /></label>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Soll / Haben</th><th>Konto</th><th class="right">Betrag (CHF)</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (l of lineDrafts; track $index; let i = $index) {
+            <tr>
+              <td style="width:95px;">
+                <select [(ngModel)]="l.side">
+                  <option value="debit">Soll</option>
+                  <option value="credit">Haben</option>
+                </select>
+              </td>
+              <td>
+                <select [(ngModel)]="l.accountId">
+                  <option [ngValue]="null">— Konto wählen —</option>
+                  @for (a of postableAccounts; track a.id) {
+                    <option [ngValue]="a.id">{{ a.name }}</option>
+                  }
+                </select>
+              </td>
+              <td style="width:120px;"><input [(ngModel)]="l.amount" placeholder="0.00" style="text-align:right;" /></td>
+              <td style="width:34px;">
+                @if (lineDrafts.length > 2) {
+                  <button type="button" (click)="removeLine(i)" title="Zeile entfernen">×</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div class="toolbar" style="margin-top:8px; justify-content:space-between;">
+        <button type="button" (click)="addLine()">+ Zeile</button>
+        <div>
+          Soll: <strong>{{ chf(draftTotals().debitCents) }}</strong> &nbsp;|&nbsp;
+          Haben: <strong>{{ chf(draftTotals().creditCents) }}</strong>
+        </div>
+      </div>
+      @if (draftTotals().error) {
+        <div class="error">{{ draftTotals().error }}</div>
+      }
+      <button type="button" class="primary" [disabled]="busy || !canSubmitEntry()" (click)="createJournalEntry()">Buchen</button>
+    </div>
+  </div>
+}
+
+@if (subTab === 'konten') {
+  @if (statementAccountId != null) {
+    <div class="card">
+      <div class="toolbar" style="justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap;">
+        <div>
+          <button type="button" (click)="closeStatement()">← Zurück zu Konten</button>
+          <h2 style="margin:8px 0 0;">Kontoauszug{{ statement ? ': ' + statement.account.name : '' }}</h2>
+        </div>
+        <div class="row" style="margin-bottom:0;">
+          <label>Konto
+            <select [ngModel]="statementAccountId" (ngModelChange)="onStatementAccountChange($event)">
+              @for (a of accounts; track a.id) {
+                <option [ngValue]="a.id">{{ a.name }}{{ a.isGroup ? ' (Gruppe)' : '' }}</option>
+              }
+            </select>
+          </label>
+          <label>Von <input type="date" [(ngModel)]="statementFrom" (change)="loadStatement()" /></label>
+          <label>Bis <input type="date" [(ngModel)]="statementTo" (change)="loadStatement()" /></label>
+        </div>
+      </div>
+      @if (statement) {
+        <p class="muted">Eröffnungssaldo im Zeitraum: <strong>{{ chf(statement.openingBalanceCents) }}</strong> · Schlussaldo: <strong>{{ chf(statement.closingBalanceCents) }}</strong></p>
+        <table>
+          <thead>
+            <tr><th>Datum</th><th>Beleg / Text</th><th>Gegenkonti</th><th class="right">Soll</th><th class="right">Haben</th><th class="right">Laufender Saldo</th></tr>
+          </thead>
+          <tbody>
+            @for (r of statement.rows; track $index) {
+              <tr>
+                <td>{{ r.entryDate }}</td>
+                <td>
+                  #{{ r.entryId }} · {{ r.text }}
+                  @if (r.isStorno) { <span class="pill">Storno</span> }
+                </td>
+                <td class="muted">{{ r.counterpartNames.join(', ') }}</td>
+                <td class="right">{{ r.side === 'debit' ? chf(r.amountCents) : '' }}</td>
+                <td class="right">{{ r.side === 'credit' ? chf(r.amountCents) : '' }}</td>
+                <td class="right">{{ chf(r.balanceCents) }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="muted">Keine Buchungen auf diesem Konto im Zeitraum</td></tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p class="muted">Lade Kontoauszug …</p>
+      }
+    </div>
+  } @else {
+    <div style="display:grid; grid-template-columns: 1.4fr 1fr; gap: 14px; align-items:start;">
+      <div class="card">
+        <div class="toolbar" style="justify-content:space-between;">
+          <h2>Kontenbaum &amp; Salden</h2>
+          <button type="button" (click)="load()">Salden aktualisieren</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Konto</th><th>Klasse</th><th class="right">Soll (Bewegung)</th><th class="right">Haben (Bewegung)</th><th class="right">Saldo (Soll +/Haben −)</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (n of treeNodes(); track n.account.id) {
+              <tr [class.selected]="statementAccountId === n.account.id">
+                <td [style.padding-left.px]="9 + n.depth * 18">
+                  @if (n.account.isGroup) { <strong>{{ n.account.name }}</strong> } @else { <span>{{ n.account.name }}</span> }
+                </td>
+                <td class="muted">{{ accountClassLabel(n.account.accountClass) }}@if (n.account.isGroup) { · Gruppe }</td>
+                <td class="right">{{ chf(n.account.debitCents) }}</td>
+                <td class="right">{{ chf(n.account.creditCents) }}</td>
+                <td class="right"><strong>{{ chf(n.account.balanceCents) }}</strong></td>
+                <td class="right" style="white-space:nowrap;">
+                  <button type="button" (click)="showStatement(n.account)">Auszug</button>
+                  <button type="button" (click)="editAccount(n.account)">Bearb.</button>
+                  <button type="button" class="danger" (click)="removeAccount(n.account)">Löschen</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <p class="muted">Saldo = Eröffnungssaldo + Soll − Haben (positiv = Sollsaldo, negativ = Habensaldo). „Auszug“ öffnet den Kontoauszug in voller Breite.</p>
+      </div>
+
+      <div class="card">
+        <h2>{{ accountForm.id ? 'Konto bearbeiten (#' + accountForm.id + ')' : 'Neues Konto' }}</h2>
+        <div class="row">
+          <label>Bezeichnung <input [(ngModel)]="accountForm.name" /></label>
+          <label>Klasse
+            <select [(ngModel)]="accountForm.accountClass" (change)="onAccountClassChange()">
+              <option value="aktiv">Aktiv (Bilanzkonto)</option>
+              <option value="passiv">Passiv (Bilanzkonto)</option>
+              <option value="aufwand">Aufwand (Erfolgskonto)</option>
+              <option value="ertrag">Ertrag (Erfolgskonto)</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label>Übergeordnetes Konto
+            <select [(ngModel)]="accountForm.parentId">
+              <option [ngValue]="null">— keines (Oberkonto) —</option>
+              @for (p of parentOptions; track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }
+            </select>
+          </label>
+          <label>Eröffnungssaldo (CHF) <input [(ngModel)]="accountForm.openingBalance" /></label>
+        </div>
+        <div class="row">
+          <label style="flex-direction:row; align-items:center; gap:6px;">
+            <input type="checkbox" style="width:auto;" [(ngModel)]="accountForm.isGroup" /> Gruppenkonto (nicht buchbar)
+          </label>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="primary" [disabled]="busy || !accountForm.name" (click)="saveAccount()">
+            {{ accountForm.id ? 'Konto speichern' : 'Konto anlegen' }}
+          </button>
+          @if (accountForm.id) { <button type="button" (click)="resetAccountForm()">Abbrechen</button> }
+        </div>
+      </div>
+    </div>
+  }
+}
+
+@if (subTab === 'abschluss') {
+  <div class="card">
+    <div class="toolbar" style="justify-content:space-between;">
+      <h2>Erfolgsrechnung &amp; Bilanz</h2>
+      <div class="row" style="margin-bottom:0;">
+        <label>Stichtag <input type="date" [(ngModel)]="abschlussDate" (change)="loadAbschluss()" /></label>
+      </div>
+    </div>
+    @if (closingStatus) {
+      <div class="banner" style="margin-bottom:14px;">
+        @if (closingStatus.existingEntryId != null) {
+          <strong>Bilanz per {{ abschlussDate }} ist abgeschlossen</strong> (Beleg #{{ closingStatus.existingEntryId }}). Zum Ändern Beleg im Journal stornieren.
+        } @else if (closingStatus.hasEntriesAfterCutoff) {
+          <strong>Abschluss gesperrt:</strong> Es gibt Belege nach dem Stichtag. Diese zuerst stornieren oder einen späteren Stichtag wählen.
+        } @else if (closingStatus.accountCount > 0) {
+          <strong>Abschluss bereit:</strong> {{ closingStatus.accountCount }} Erfolgskonto{{ closingStatus.accountCount === 1 ? '' : 'n' }} mit {{ chf(closingStatus.profitCents) }} {{ closingStatus.profitCents >= 0 ? 'Gewinn' : 'Verlust' }} werden auf Gewinnvortrag abgeschlossen.
+        } @else {
+          Keine offenen Erfolgssalden per {{ abschlussDate }}.
+        }
+      </div>
+    }
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 18px;">
+      <div>
+        <h3>Erfolgsrechnung (kumuliert bis Stichtag)</h3>
+        <table>
+          <thead><tr><th>Erträge</th><th class="right">Betrag</th></tr></thead>
+          <tbody>
+            @for (a of nonGroup('ertrag'); track a.id) {
+              <tr><td>{{ a.name }}</td><td class="right">{{ chf(-a.balanceCents) }}</td></tr>
+            }
+            <tr style="background:#f8fafc;"><td><strong>Total Ertrag</strong></td><td class="right"><strong>{{ chf(ertragTotal) }}</strong></td></tr>
+          </tbody>
+        </table>
+        <table style="margin-top:10px;">
+          <thead><tr><th>Aufwand</th><th class="right">Betrag</th></tr></thead>
+          <tbody>
+            @for (a of nonGroup('aufwand'); track a.id) {
+              <tr><td>{{ a.name }}</td><td class="right">{{ chf(a.balanceCents) }}</td></tr>
+            }
+            <tr style="background:#f8fafc;"><td><strong>Total Aufwand</strong></td><td class="right"><strong>{{ chf(aufwandTotal) }}</strong></td></tr>
+          </tbody>
+        </table>
+        <div class="banner" style="margin-top:10px;">
+          <strong>{{ gewinnCents >= 0 ? 'Gewinn' : 'Verlust' }}: {{ chf(gewinnCents) }}</strong>
+          <span class="muted"> (vor Abschlussbuchungen; Eröffnungsbilanz-/Passivkonten nicht im Gewinn enthalten)</span>
+        </div>
+      </div>
+      <div>
+        <h3>Saldenbilanz (kumuliert bis Stichtag)</h3>
+        <table>
+          <thead><tr><th>Bilanz</th><th class="right">Betrag</th></tr></thead>
+          <tbody>
+            @for (a of nonGroup('aktiv'); track a.id) {
+              <tr><td>Aktiv · {{ a.name }}</td><td class="right">{{ chf(a.balanceCents) }}</td></tr>
+            }
+            @for (a of nonGroup('passiv'); track a.id) {
+              <tr><td>Passiv · {{ a.name }}</td><td class="right">{{ chf(-a.balanceCents) }}</td></tr>
+            }
+            <tr style="background:#f8fafc;"><td><strong>Total Aktiven (Soll-Salden)</strong></td><td class="right"><strong>{{ chf(aktivTotal) }}</strong></td></tr>
+            <tr style="background:#f8fafc;"><td><strong>Total Passiven (Haben-Salden)</strong></td><td class="right"><strong>{{ chf(passivTotal) }}</strong></td></tr>
+            <tr><td>Differenz (inkl. nicht abgeschlossenem Erfolg)</td><td class="right">{{ chf(aktivTotal - passivTotal) }}</td></tr>
+          </tbody>
+        </table>
+        <p class="muted">Mit dem Abschluss werden alle Erfolgskonten (Aufwand/Ertrag) saldiert und der Netto-Gewinn/-Verlust auf das Gewinnvortrag-Konto gebucht. Danach sind Aktiven und Passiven ausgeglichen; der Abschluss lässt sich im Journal stornieren.</p>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px; align-items:end;">
+      <label>Gewinnvortrag (Bilanz / Passiv)
+        <select [(ngModel)]="closingCarryforwardId">
+          @for (a of postableAccounts; track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+        </select>
+      </label>
+      <button type="button" class="primary" [disabled]="busy || !closingCarryforwardId || (closingStatus?.existingEntryId != null) || (closingStatus?.hasEntriesAfterCutoff ?? false) || (closingStatus?.accountCount ?? 0) === 0" (click)="createClosing()">Bilanzabschluss buchen</button>
+    </div>
+  </div>
+}
+
+@if (subTab === 'guthaben') {
+  <div class="card" style="margin-bottom:14px;">
+    <div class="toolbar" style="justify-content:space-between;">
+      <h2>Offene Kundenguthaben (exakt)</h2>
+      <button type="button" (click)="load()" [disabled]="busy">Aktualisieren</button>
+    </div>
+    <p class="muted">
+      Kundenanteil an verkauften, noch nicht ausgezahlten Artikeln: <strong>{{ chf(openCreditsTotalCents) }}</strong>
+      ({{ totalOpenItemCount }} Artikel bei {{ openCredits.length }} Kunden).
+      Beim Abschreiben wird die Verbindlichkeit im Konto Kundenkreditoren neutralisiert — ohne Geldzahlung.
+      Der Beleg erscheint im Journal und kann dort per Storno wieder rückgängig gemacht werden.
+    </p>
+    <div class="row">
+      <label>Buchungsdatum <input type="date" [(ngModel)]="writeOffForm.writtenOffAt" /></label>
+      <label>Gegenkonto (z.B. Abschreibungen / Ertrag)
+        <select [(ngModel)]="writeOffForm.accountId">
+          @for (a of postableAccounts; track a.id) {
+            @if (a.id !== bookingAccounts?.customerCreditAccountId) {
+              <option [ngValue]="a.id">{{ a.name }}</option>
+            }
+          }
+        </select>
+      </label>
+      <label>Notiz (optional) <input [(ngModel)]="writeOffForm.note" placeholder="z.B. unabholbar / verzichtet" style="min-width:220px;" /></label>
+    </div>
+    <div class="toolbar" style="margin-top:8px;">
+      <button type="button" class="primary" [disabled]="busy || selectedItemIds.size === 0" (click)="writeOffSelected()">
+        Selektierte abschreiben ({{ selectedItemIdList.length }} Artikel / {{ selectedCustomerCount }} Kunden, {{ chf(selectedTotalCents) }})
+      </button>
+      <button type="button" [disabled]="busy || openCredits.length === 0" (click)="writeOffAll()">
+        Alle offenen abschreiben ({{ chf(openCreditsTotalCents) }})
+      </button>
+      @if (selectedItemIds.size > 0) {
+        <button type="button" (click)="selectedItemIds.clear()">Auswahl aufheben</button>
+      }
+    </div>
+    <p class="muted" style="margin-bottom:0;">Buchungssatz: Soll Kundenkreditoren / Haben {{ writeOffAccountName() }}. Bereits abgeschriebene Guthaben werden nicht mehr beim Auszahlen oder im Verkaufs-Tab „Verkauft offen“ angezeigt.</p>
+  </div>
+
+  <div class="card">
+    <div class="toolbar" style="justify-content:space-between;">
+      <input [(ngModel)]="creditSearch" placeholder="Kunde, Kundennummer, Artikel oder Beschreibung suchen…" style="max-width:360px;" />
+      <span class="muted">Klicke auf einen Kunden für die Artikel-Details.</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:40px;">
+            <input type="checkbox" title="Alle sichtbaren auswählen" [checked]="allVisibleSelected" (change)="toggleAllVisible($any($event.target).checked)" />
+          </th>
+          <th>Kunde</th>
+          <th class="right">Artikel offen</th>
+          <th class="right">Kundenguthaben (exakt)</th>
+          <th class="right">Aktionen</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (g of filteredOpenCredits; track g.customerId) {
+          <tr style="cursor:pointer;" (click)="toggleExpanded(g.customerId)">
+            <td (click)="$event.stopPropagation()">
+              <input type="checkbox" [checked]="isGroupSelected(g)" (change)="toggleGroup(g, $any($event.target).checked)" />
+            </td>
+            <td>
+              <strong>{{ isExpanded(g.customerId) ? '▾' : '▸' }} #{{ g.customerNumber }} {{ g.customerName }}</strong>
+            </td>
+            <td class="right">{{ g.itemCount }}</td>
+            <td class="right"><strong>{{ chf(g.totalShareCents) }}</strong></td>
+            <td class="right" (click)="$event.stopPropagation()">
+              <button type="button" [disabled]="busy" (click)="writeOffGroup(g)">Gesamtes Guthaben abschreiben</button>
+            </td>
+          </tr>
+          @if (isExpanded(g.customerId)) {
+            <tr>
+              <td></td>
+              <td colspan="4" style="padding-top:0;">
+                <table style="margin:6px 0 10px; background:#f8fafc;">
+                  <thead>
+                    <tr>
+                      <th style="width:40px;"></th>
+                      <th>Artikel</th>
+                      <th>Grösse</th>
+                      <th>Verkauft am</th>
+                      <th class="right">Brutto</th>
+                      <th class="right">Anteil (exakt)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (it of g.items; track it.itemId) {
+                      <tr>
+                        <td><input type="checkbox" [checked]="isItemSelected(it.itemId)" (change)="toggleItem(it.itemId, $any($event.target).checked)" /></td>
+                        <td>#{{ it.itemId }} {{ it.productType }}@if (it.description) { — {{ it.description }}}</td>
+                        <td>{{ it.size }}</td>
+                        <td>{{ it.soldAt || '—' }}</td>
+                        <td class="right">{{ chf(it.priceCents) }}</td>
+                        <td class="right">{{ chf(it.customerShareCents) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+          }
+        } @empty {
+          <tr><td colspan="5" class="muted">Keine offenen Kundenguthaben gefunden.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+@if (subTab === 'einstellungen') {
+  <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items:start;">
+    <div class="card">
+      <h2>Standardkonten für Automatikbuchungen</h2>
+      <p class="muted">Diese Konti werden für automatische Verkaufs- und Auszahlungsbuchungen verwendet. Nur buchbare Konti (keine Gruppenkonti) sind erlaubt.</p>
+      <div class="row">
+        <label>Zahlungskonto Standard (Kasse)
+          <select [(ngModel)]="configForm.cashAccountId">
+            @for (a of postableAccounts; track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+          </select>
+        </label>
+        <label>Kundenkreditoren (Passiv)
+          <select [(ngModel)]="configForm.customerCreditAccountId">
+            @for (a of postableAccounts; track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label>Kommission (Ertrag, inkl. Rundungsausgleich)
+          <select [(ngModel)]="configForm.commissionAccountId">
+            @for (a of postableAccounts; track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+          </select>
+        </label>
+        <label>Eröffnungsbilanz (Saldovortrag / Bestand)
+          <select [(ngModel)]="configForm.openingBalanceAccountId">
+            @for (a of postableAccounts; track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label>Abschreibungen Kundenguthaben (Ertrag, Gegenkonto Standard)
+          <select [(ngModel)]="configForm.writeOffAccountId">
+            @for (a of postableAccounts; track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+          </select>
+        </label>
+        <label>Gewinnvortrag (Bilanz/Passiv, Abschluss)
+          <select [(ngModel)]="configForm.profitCarryforwardAccountId">
+            @for (a of postableAccounts; track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+          </select>
+        </label>
+      </div>
+      <button type="button" class="primary" [disabled]="busy" (click)="saveBookingConfig()">Standardkonten speichern</button>
+    </div>
+
+    <div class="card">
+      <h2>Eröffnungsbeleg offene Kundenguthaben</h2>
+      <p class="muted">Verbucht die aktuell offenen Kundenanteile aller verkauften, noch nicht ausgezahlten Artikel einmalig gegen das Konto Eröffnungsbilanz (Soll Eröffnungsbilanz / Haben Kundenkreditoren). Ältere Verkäufe werden nicht rückwirkend gebucht.</p>
+      @if (openingStatus) {
+        <p>Aktuell offenes Kundenguthaben (exakt): <strong>{{ chf(openingStatus.amountCents) }}</strong></p>
+        @if (openingStatus.existingEntryId != null) {
+          <p class="pill">Eröffnungsbeleg bereits vorhanden: Buchung #{{ openingStatus.existingEntryId }}</p>
+          <p class="muted">Für eine neue Eröffnungsbuchung müsste der bestehende Eröffnungsbeleg zuerst storniert werden.</p>
+        } @else {
+          <div class="row">
+            <label>Buchungsdatum <input type="date" [(ngModel)]="openingDate" /></label>
+          </div>
+          <button type="button" class="primary" [disabled]="busy || openingStatus.amountCents <= 0" (click)="createOpening()">Eröffnungsbeleg buchen</button>
+        }
+      }
+    </div>
+  </div>
+}

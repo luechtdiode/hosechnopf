@@ -1,0 +1,57 @@
+<div style="max-width: 1500px; margin: 0 auto; padding: 14px;">
+  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+    <h1>Hosechnopf</h1>
+    <span class="pill">Offline · SQLite · CHF</span>
+  </div>
+
+  @if (error) {
+    <div class="error">{{ error }}</div>
+  }
+  @if (!api.available) {
+    <div class="banner">Für den vollständigen Betrieb die App über Electron starten (npm run start:electron).</div>
+  }
+
+  @if (overview) {
+    <div class="card">
+      <div style="display:grid; grid-template-columns: repeat(5, 1fr) auto; gap: 12px; align-items:center;">
+        <div>
+          <div class="muted">Verkäufe am Stichtag (brutto)</div>
+          <strong style="font-size:18px;">{{ chf(overview.dailyIncomeCents) }}</strong>
+        </div>
+        <div>
+          <div class="muted">Auszahlungen am Stichtag</div>
+          <strong style="font-size:18px;">{{ chf(overview.dailyPayoutsCents) }}</strong>
+        </div>
+        <div>
+          <div class="muted">Offene Kundenguthaben (exakt)</div>
+          <strong style="font-size:18px;">{{ chf(overview.openCreditExactCents) }}</strong>
+          <div class="muted">{{ overview.openCreditCount }} offene Artikel</div>
+        </div>
+        <div>
+          <div class="muted">Kassenbestand (Journal)</div>
+          <strong style="font-size:18px;">{{ chf(overview.cashBalanceCents) }}</strong>
+          <div class="muted">Bewegung Stichtag: {{ chf(overview.dailyCashMovementCents) }}</div>
+        </div>
+        <div>
+          <div class="muted">Verkaufssumme Total</div>
+          <strong style="font-size:18px;">{{ chf(overview.totalTurnoverCents) }}</strong>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input type="date" [(ngModel)]="reportDate" style="width:145px;" />
+          <button type="button" (click)="loadOverview()">Aktualisieren</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <div class="tabs">
+    <button type="button" [class.active]="tab === 'kunden'" (click)="switchTab('kunden')">Kunden &amp; Artikel</button>
+    <button type="button" [class.active]="tab === 'buchhaltung'" (click)="switchTab('buchhaltung')">Buchhaltung (Konti &amp; Journal)</button>
+  </div>
+
+  @if (tab === 'kunden') {
+    <app-customers-view (changed)="onDataChanged()" />
+  } @else {
+    <app-accounting-view (changed)="onDataChanged()" />
+  }
+</div>

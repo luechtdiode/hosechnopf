@@ -1,0 +1,208 @@
+@if (error) {
+  <div class="error">{{ error }} <button type="button" (click)="error = ''">×</button></div>
+}
+
+<div style="display: grid; grid-template-columns: 320px 1fr; gap: 14px;">
+  <div class="card">
+    <div class="toolbar" style="justify-content: space-between;">
+      <h2>Kunden</h2>
+      <button type="button" class="primary" (click)="newCustomer()">+ Neuer Kunde</button>
+    </div>
+    <div class="row">
+      <label>Suche (Name oder Nr.)
+        <input [(ngModel)]="search" (input)="loadCustomers()" placeholder="z.B. Meier oder 12" />
+      </label>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Nr.</th><th>Name</th><th>Kom.</th></tr>
+      </thead>
+      <tbody>
+        @for (c of customers; track c.id) {
+          <tr class="clickable" [class.selected]="selectedCustomer?.id === c.id" (click)="selectCustomer(c)">
+            <td>{{ c.customerNumber }}</td>
+            <td>{{ c.lastName }} {{ c.firstName }}</td>
+            <td>{{ c.commissionPct }}%</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="3" class="muted">Keine Kunden gefunden</td></tr>
+        }
+      </tbody>
+    </table>
+    <p class="muted">{{ customers.length }} Kunden</p>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>{{ selectedCustomer ? 'Kunde bearbeiten (ID ' + selectedCustomer.id + ')' : 'Neuer Kunde' }}</h2>
+      <div class="row">
+        <label>Kundennummer <input [(ngModel)]="customerForm.customerNumber" /></label>
+        <label>Name <input [(ngModel)]="customerForm.lastName" /></label>
+        <label>Vorname <input [(ngModel)]="customerForm.firstName" /></label>
+        <label>Kommission % <input [(ngModel)]="customerForm.commissionPct" /></label>
+      </div>
+      <div class="row">
+        <label>Adresse <input [(ngModel)]="customerForm.address" /></label>
+        <label>Telefon <input [(ngModel)]="customerForm.phone" /></label>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="primary" [disabled]="loading" (click)="saveCustomer()">Speichern</button>
+        @if (selectedCustomer) {
+          <button type="button" class="danger" [disabled]="loading" (click)="deleteCustomer()">Kunde löschen</button>
+        }
+      </div>
+    </div>
+
+    @if (selectedCustomer) {
+      <div class="card">
+        <div class="tabs">
+          <button type="button" [class.active]="itemTab === 'available'" (click)="setItemTab('available')">Verfügbar</button>
+          <button type="button" [class.active]="itemTab === 'sold'" (click)="setItemTab('sold')">Verkauft (offen)</button>
+          <button type="button" [class.active]="itemTab === 'settled'" (click)="setItemTab('settled')">Abgerechnet</button>
+        </div>
+
+        @if (itemTab === 'available') {
+          @if (accounts.length > 0) {
+            <div class="row" style="margin-top:8px;">
+              <label>Verkaufsdatum (für Verkauf &amp; Buchung) <input type="date" [(ngModel)]="saleDate" /></label>
+              <label>Zahlungskonto beim Verkauf
+                <select [(ngModel)]="salePaymentAccountId">
+                  @for (a of accounts; track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+                </select>
+              </label>
+            </div>
+            <p class="muted" style="margin-top:-4px;">Verkäufe werden automatisch gebucht: Soll Zahlungskonto / Haben Kundenkreditoren und Kommission.</p>
+          }
+          <div class="card" style="background:#f8fafc;">
+            <h3>{{ editingItemId ? 'Artikel bearbeiten' : 'Artikel erfassen' }}</h3>
+            <div class="row">
+              <label>Artikel <input [(ngModel)]="itemForm.productType" placeholder="z.B. Hose" /></label>
+              <label>Beschreibung <input [(ngModel)]="itemForm.description" /></label>
+              <label>Grösse <input [(ngModel)]="itemForm.size" /></label>
+              <label>Preis (CHF) <input [(ngModel)]="itemForm.price" placeholder="12.50" /></label>
+            </div>
+            <div class="row">
+              <label>Kommission % <input [(ngModel)]="itemForm.commissionPct" /></label>
+              <label>Abgabedatum <input type="date" [(ngModel)]="itemForm.receivedAt" /></label>
+              @if (!editingItemId) {
+                <label>Anzahl <input [(ngModel)]="itemForm.count" /></label>
+              }
+            </div>
+            <div class="toolbar">
+              <button type="button" class="primary" (click)="saveItem()" [disabled]="!itemForm.price">{{ editingItemId ? 'Änderungen speichern' : 'Erfassen' }}</button>
+              @if (editingItemId) {
+                <button type="button" (click)="cancelEdit()">Abbrechen</button>
+              }
+            </div>
+          </div>
+        }
+
+        @if (itemTab === 'sold') {
+          <div class="card" style="background:#eff6ff;">
+            <h3>Auszahlung</h3>
+            <div class="toolbar">
+              <button type="button" (click)="selectAllItems(true)">Alle auswählen</button>
+              <button type="button" (click)="selectAllItems(false)">Auswahl aufheben</button>
+              <button type="button" (click)="previewSelected()" [disabled]="selectedIds().length === 0">Vorschau berechnen</button>
+              <button type="button" class="primary" (click)="payoutSelected()" [disabled]="selectedIds().length === 0">
+                Selektierte auszahlen ({{ selectedIds().length }})
+              </button>
+            </div>
+            @if (preview) {
+              <div class="row" style="margin-top:8px;">
+                <span>Verkaufssumme: <strong>{{ chf(preview.totalSaleCents) }}</strong></span>
+                <span>Kundenanteil exakt: <strong>{{ chf(preview.amountExactCents) }}</strong></span>
+                <span>Auszuzahlender Betrag (CHF 0.05): <strong>{{ chf(preview.amountPaidCents) }}</strong></span>
+                @if (preview.roundingDeltaCents !== 0) {
+                  <span class="muted">Rundungsdifferenz: {{ chf(preview.roundingDeltaCents) }} (wird automatisch über Konto „Kommission“ ausgeglichen)</span>
+                }
+              </div>
+            }
+            <div class="row" style="margin-top:10px;">
+              <label>Auszahlungsdatum <input type="date" [(ngModel)]="payoutDate" /></label>
+              <label>Zahlungskonto
+                <select [(ngModel)]="payoutPaymentAccountId">
+                  @for (a of accounts; track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+                  @if (accounts.length === 0) { <option [ngValue]="null">Standard (Kasse)</option> }
+                </select>
+              </label>
+            </div>
+          </div>
+        }
+
+        <table>
+          <thead>
+            @if (itemTab === 'sold') {
+              <tr>
+                <th style="width:32px;"><input type="checkbox" [checked]="selectedIds().length === items.length && items.length > 0" (change)="selectAllItems($any($event.target).checked)" /></th>
+                <th>Artikel</th><th>Beschreibung</th><th>Grösse</th>
+                <th class="right">Preis</th><th>Kom.</th><th class="right">Kundenanteil</th><th>Verkauft am</th><th></th>
+              </tr>
+            } @else {
+              <tr><th>Artikel</th><th>Beschreibung</th><th>Grösse</th><th class="right">Preis</th><th>Kom.</th><th>Abgabe</th><th></th></tr>
+            }
+          </thead>
+          <tbody>
+            @for (i of items; track i.id) {
+              <tr>
+                @if (itemTab === 'sold') {
+                  <td><input type="checkbox" [checked]="selectedItemIds.has(i.id)" (change)="toggleItem(i.id, $any($event.target).checked)" /></td>
+                }
+                <td>{{ i.productType }}</td>
+                <td>{{ i.description }}</td>
+                <td>{{ i.size }}</td>
+                <td class="right">{{ chf(i.priceCents) }}</td>
+                <td>{{ i.commissionPct }}%</td>
+                @if (itemTab === 'sold') {
+                  <td class="right">{{ chf(itemShareCents(i)) }}</td>
+                  <td>{{ i.soldAt }}</td>
+                  <td class="right">
+                    <button type="button" (click)="undoSale(i)">Verkauf rückgängig</button>
+                  </td>
+                } @else {
+                  <td class="muted">{{ itemTab === 'settled' ? 'Abgerechnet' : (i.receivedAt ?? '') }}</td>
+                  <td class="right" style="white-space: nowrap;">
+                    @if (itemTab === 'available') {
+                      <button type="button" (click)="editItem(i)">Bearbeiten</button>
+                      <button type="button" class="primary" (click)="sellItem(i)">Verkaufen</button>
+                      <button type="button" class="danger" (click)="deleteItem(i)">Löschen</button>
+                    }
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr><td colspan="9" class="muted">Keine Artikel in dieser Ansicht</td></tr>
+            }
+          </tbody>
+        </table>
+
+        @if (itemTab === 'settled' && payouts.length > 0) {
+          <h3 style="margin-top:16px;">Abrechnungen dieses Kunden</h3>
+          <table>
+            <thead>
+              <tr><th>Datum</th><th class="right">Artikel</th><th class="right">Verkaufssumme</th><th class="right">Exakt</th><th class="right">Ausgezahlt</th><th></th></tr>
+            </thead>
+            <tbody>
+              @for (p of payouts; track p.id) {
+                <tr>
+                  <td>{{ p.paidAt }}</td>
+                  <td class="right">{{ p.itemCount }}</td>
+                  <td class="right">{{ chf(p.totalSaleCents) }}</td>
+                  <td class="right">{{ chf(p.amountExactCents) }}</td>
+                  <td class="right">{{ chf(p.amountPaidCents) }}</td>
+                  <td class="right" style="white-space: nowrap;">
+                    <button type="button" (click)="exportPayout(p, 'csv')">CSV</button>
+                    <button type="button" title="Legacy TextMaker/BKS-Format" (click)="exportPayout(p, 'bks')">BKS</button>
+                    <button type="button" (click)="undoPayout(p)">Abrechnung rückgängig</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+    } @else {
+      <div class="card muted">Bitte links einen Kunden auswählen oder „Neuer Kunde“ anlegen.</div>
+    }
+  </div>
+</div>

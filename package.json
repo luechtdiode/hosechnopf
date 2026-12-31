@@ -1,0 +1,35 @@
+{
+  "name": "hosechnopf-modern",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/src/main/main.js",
+  "scripts": {
+    "build:main": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "build:ui": "npm --prefix app run build",
+    "build": "npm run build:main && npm run build:ui",
+    "start": "npm run build && electron .",
+    "dev": "npm run build:main && concurrently -k \"npm --prefix app run start -- --port 4200\" \"wait-on http://localhost:4200 && cross-env HOSECHNOPF_DEV_URL=http://localhost:4200 electron .\"",
+    "test": "vitest run",
+    "test:ui": "npm --prefix app test",
+    "test:all": "npm test && npm run test:ui",
+    "lint": "tsc -p tsconfig.json --noEmit && tsc -p app/tsconfig.app.json --noEmit",
+    "import:access": "tsx scripts/import-access.ts",
+    "export:mdb": "./scripts/export-mdb.sh ../Hosechnopf_Hauptbuch.mdb export && tsx scripts/import-access.ts export hosechnopf.sqlite",
+    "smoke": "npm run build && HOSECHNOPF_SMOKE_TEST=1 electron ."
+  },
+  "dependencies": {
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0",
+    "electron": "^45.8.3",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.23.18",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8",
+    "wait-on": "^9.5.1"
+  }
+}
